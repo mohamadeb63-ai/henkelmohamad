@@ -19,46 +19,50 @@
     <!-- صفحه لاگین اجباری -->
     <div id="loginOverlay">
         <div class="login-box">
+            <div class="login-logo">🏭</div>
             <h2>پنل هنکل</h2>
-            <p style="font-size: 14px; color: #555;">لطفا رمز عبور را وارد کنید</p>
+            <p>لطفا رمز عبور را وارد کنید</p>
             <input type="password" id="passwordInput" placeholder="رمز عبور">
             <button onclick="checkPassword()">ورود به سیستم</button>
-            <p id="loginError" style="color: #e20015; display: none; font-size: 13px; margin-top: 10px; font-weight: bold;">❌ رمز عبور اشتباه است!</p>
+            <p id="loginError" style="display: none;">❌ رمز عبور اشتباه است!</p>
         </div>
     </div>
 
     <div class="sidebar">
-        <h3>🏭 مدیریت منطقه سقز - هنکل</h3>
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#FBFBFD; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 10px;">
-            <span id="syncStatus" class="helper-text" style="margin:0;">🔄 در حال اتصال به سرور...</span>
-            <button onclick="refreshFromServer()" style="width:auto; padding:6px 12px; margin:0; font-size:12px; background:var(--secondary); box-shadow:none;">🔄 به‌روزرسانی</button>
+        <header class="app-header">
+            <div class="logo">🏭</div>
+            <h1>مدیریت منطقه سقز<small>پنل فروش هنکل</small></h1>
+        </header>
+        <div class="sync-bar">
+            <span id="syncStatus" class="helper-text">🔄 در حال اتصال به سرور...</span>
+            <button onclick="refreshFromServer()">🔄 به‌روزرسانی</button>
         </div>
 
         <!-- بخش تقویم -->
-        <div class="box">
-            <h4 class="section-title">📆 تقویم و روزهای کاری</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">📆</span>تقویم و روزهای کاری</summary>
             <div id="calendarContainer"></div>
             <p class="helper-text">روی هر روز کلیک کنید تا آن را به‌عنوان تعطیل رسمی علامت بزنید یا بردارید. جمعه‌ها به‌صورت خودکار تعطیل هستند.</p>
-        </div>
+        </details>
 
         <!-- بخش 1 -->
-        <div class="box">
-            <h4 class="section-title">👤 ۱. مدیریت ویزیتورها</h4>
+        <details class="box" open>
+            <summary class="section-title"><span class="ico">👤</span>۱. مدیریت ویزیتورها</summary>
             <input type="text" id="visitorName" placeholder="نام ویزیتور جدید...">
             <button onclick="addVisitor()">ثبت ویزیتور</button>
             <ul id="visitorList"></ul>
-        </div>
+        </details>
 
         <!-- بخش 2 -->
-        <div class="box">
-            <h4 class="section-title">🏪 ۲. ثبت فروشگاه روی نقشه</h4>
+        <details class="box" open>
+            <summary class="section-title"><span class="ico">🏪</span>۲. ثبت فروشگاه روی نقشه</summary>
             <p class="helper-text">روی دکمه زیر کلیک کنید، سپس نقطه مورد نظر را روی نقشه لمس کنید.</p>
             <button class="action-btn" id="addStoreBtn" onclick="toggleStoreMode()">📍 فعال‌سازی کلیک برای ثبت فروشگاه</button>
-        </div>
+        </details>
 
         <!-- بخش 3 -->
-        <div class="box">
-            <h4 class="section-title">🗺 ۳. رسم و ویرایش منطقه فعالیت</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">🗺</span>۳. رسم و ویرایش منطقه فعالیت</summary>
             <p class="helper-text">هر ویزیتور می‌تواند چند منطقه جداگانه در یک روز داشته باشد. برای پایان رسم منطقه از کلید <b>Ctrl</b> روی کیبورد استفاده کنید (حداقل ۳ نقطه لازم است).</p>
             <select id="routeVisitorSelect" onchange="renderRoutesListForDay()">
                 <option value="">انتخاب ویزیتور...</option>
@@ -70,29 +74,29 @@
             </div>
             <p class="helper-text" id="routeHelperText" style="display:none; color:var(--primary); font-weight:bold;"></p>
             <div id="routesListForDay" class="result-box" style="display:none; margin-top:10px;"></div>
-        </div>
+        </details>
 
         <!-- جستجوی فروشگاه -->
-        <div class="box">
-            <h4 class="section-title">🔍 جستجوی فروشگاه</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">🔍</span>جستجوی فروشگاه</summary>
             <input type="text" id="storeSearchInput" placeholder="نام فروشگاه یا صاحب فروشگاه..." onkeypress="if(event.key==='Enter') searchStores()">
             <button class="info-btn" onclick="searchStores()">جستجو</button>
             <div id="storeSearchResults" class="result-box" style="display:none;"></div>
-        </div>
+        </details>
 
         <!-- بخش 4 -->
-        <div class="box">
-            <h4 class="section-title">📌 ۴. منطقه امروز ویزیتور</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">📌</span>۴. منطقه امروز ویزیتور</summary>
             <select id="todayVisitorSelect">
                 <option value="">انتخاب ویزیتور...</option>
             </select>
             <button class="info-btn" onclick="showTodayRoute()">نمایش منطقه امروز</button>
             <div id="todayResult" class="result-box" style="display:none;"></div>
-        </div>
+        </details>
 
         <!-- بخش 5 -->
-        <div class="box">
-            <h4 class="section-title">📊 ۵. گزارش ماهانه ساعت کاری و ویزیت</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">📊</span>۵. گزارش ماهانه ساعت کاری و ویزیت</summary>
             <select id="reportVisitorSelect">
                 <option value="all">همه ویزیتورها</option>
             </select>
@@ -102,71 +106,71 @@
                 <button class="action-btn" onclick="exportReportToExcel()">📊 دانلود اکسل</button>
             </div>
             <div id="reportResult" class="result-box" style="display:none;"></div>
-        </div>
+        </details>
 
         <!-- بخش 6 -->
-        <div class="box">
-            <h4 class="section-title">🗓 ۶. برنامه هفتگی و تسک‌های ویزیتور</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">🗓</span>۶. برنامه هفتگی و تسک‌های ویزیتور</summary>
             <select id="weeklyVisitorSelect" onchange="renderWeeklyPlan(this.value)">
                 <option value="">انتخاب ویزیتور...</option>
             </select>
-            <div style="display:flex; gap:6px;">
-                <select id="taskDaySelect" style="width:40%;"></select>
-                <input type="text" id="taskText" placeholder="متن تسک..." style="width:60%;">
+            <div class="row">
+                <select id="taskDaySelect" style="flex:0 0 40%;"></select>
+                <input type="text" id="taskText" placeholder="متن تسک...">
             </div>
             <button class="info-btn" onclick="addTask()">➕ افزودن تسک</button>
             <div id="weeklyPlanResult" class="result-box" style="display:none;"></div>
-        </div>
+        </details>
 
         <!-- بخش 7 -->
-        <div class="box">
-            <h4 class="section-title">⏰ ۷. ساعت کاری پرسنل</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">⏰</span>۷. ساعت کاری پرسنل</summary>
             <select id="workHoursVisitorSelect" onchange="renderWorkHours(this.value)">
                 <option value="">انتخاب ویزیتور...</option>
             </select>
             <input type="date" id="workHoursDate">
-            <div style="display:flex; gap:6px;">
-                <div style="width:50%;">
-                    <label class="helper-text" style="margin:0;">ساعت ورود</label>
+            <div class="row">
+                <div>
+                    <label class="helper-text">ساعت ورود</label>
                     <input type="time" id="workHoursCheckIn">
                 </div>
-                <div style="width:50%;">
-                    <label class="helper-text" style="margin:0;">ساعت خروج</label>
+                <div>
+                    <label class="helper-text">ساعت خروج</label>
                     <input type="time" id="workHoursCheckOut">
                 </div>
             </div>
-            <div style="display:flex; gap:6px;">
-                <div style="width:50%;">
-                    <label class="helper-text" style="margin:0;">تعداد ویزیت</label>
+            <div class="row">
+                <div>
+                    <label class="helper-text">تعداد ویزیت</label>
                     <input type="number" id="workHoursVisits" placeholder="مثلا 12" min="0">
                 </div>
-                <div style="width:50%;">
-                    <label class="helper-text" style="margin:0;">ویزیت موفق</label>
+                <div>
+                    <label class="helper-text">ویزیت موفق</label>
                     <input type="number" id="workHoursSuccessVisits" placeholder="مثلا 5" min="0">
                 </div>
             </div>
             <div>
-                <label class="helper-text" style="margin:0;">تعداد چیدمان</label>
+                <label class="helper-text">تعداد چیدمان</label>
                 <input type="number" id="workHoursDisplays" placeholder="مثلا 3" min="0">
             </div>
             <button class="info-btn" onclick="addWorkHour()">💾 ثبت ساعت کاری</button>
             <p class="helper-text">روزهای با کارکرد کمتر از ۸ ساعت به رنگ زرد نمایش داده می‌شوند. با دکمه‌های «ماه قبل / ماه بعد» می‌توانید ماه‌های گذشته میلادی را مرور کنید.</p>
             <div id="workHoursResult" class="result-box" style="display:none;"></div>
-        </div>
+        </details>
 
         <!-- لینک ردیابی موقعیت برای ویزیتورها -->
-        <div class="box">
-            <h4 class="section-title">📤 لینک ردیابی موقعیت</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">📤</span>لینک ردیابی موقعیت</summary>
             <p class="helper-text">برای هر ویزیتور یک لینک اختصاصی وجود دارد. لینک را برای او در تلگرام/واتساپ ارسال کن؛ با باز کردن لینک، موقعیتش خودکار برای تو ثبت می‌شود و هیچ بخش دیگری از سایت را نمی‌بیند.</p>
             <select id="trackLinkVisitorSelect">
                 <option value="">انتخاب ویزیتور...</option>
             </select>
             <button class="action-btn" onclick="copyTrackingLink()">📋 کپی لینک ردیابی</button>
-        </div>
+        </details>
 
         <!-- مشاهده مسیر ردیابی‌شده (سمت مدیر) -->
-        <div class="box">
-            <h4 class="section-title">🗺 مسیر روزانه ویزیتور (نقشه زنده)</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">🗺</span>مسیر روزانه ویزیتور (نقشه زنده)</summary>
             <select id="trackViewVisitorSelect">
                 <option value="">انتخاب ویزیتور...</option>
             </select>
@@ -174,19 +178,19 @@
             <button class="info-btn" onclick="showTrackedPath()">نمایش مسیر روی نقشه</button>
             <div id="trackViewResult" class="result-box" style="display:none;"></div>
             <p class="helper-text">برای جلوگیری از سنگین شدن دیتابیس، هر چند وقت یک‌بار می‌توانید ردیابی‌های قدیمی را پاک کنید.</p>
-            <button style="background:#6c757d;" onclick="cleanupOldPings()">🗑 پاک کردن ردیابی‌های قدیمی‌تر از ۳۰ روز</button>
-        </div>
+            <button class="neutral-btn" onclick="cleanupOldPings()">🗑 پاک کردن ردیابی‌های قدیمی‌تر از ۳۰ روز</button>
+        </details>
 
         <!-- بخش 8 -->
-        <div class="box">
-            <h4 class="section-title">💾 ۸. پشتیبان‌گیری از اطلاعات</h4>
+        <details class="box">
+            <summary class="section-title"><span class="ico">💾</span>۸. پشتیبان‌گیری از اطلاعات</summary>
             <p class="helper-text">با دانلود بک‌آپ، تمام اطلاعات سیستم (ویزیتورها، فروشگاه‌ها، مسیرها، ویزیت‌ها و ساعت‌های کاری) در یک فایل ذخیره می‌شود. با بارگذاری همان فایل روی دستگاه دیگر، اطلاعات به‌طور کامل منتقل می‌شوند.</p>
             <div class="button-group">
                 <button class="info-btn" onclick="exportBackup()">📤 دانلود بک‌آپ</button>
                 <button class="action-btn" onclick="document.getElementById('importFileInput').click()">📥 بارگذاری بک‌آپ</button>
             </div>
             <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="importBackupFile(event)">
-        </div>
+        </details>
 
         <button class="danger-btn" onclick="clearData()">🗑 پاک کردن تمام اطلاعات سیستم</button>
     </div>
