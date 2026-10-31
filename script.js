@@ -1103,6 +1103,23 @@
             alert(`ویزیت از "${store.name}" برای ${store.visitor} ثبت شد.`);
         }
 
+        const toDateStr = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+        // روزهای کاری (غیر جمعه و غیر تعطیل ثبت‌شده) تا دیروز که آمار فروش (ویزیت یا ویزیت موفق) ندارند
+        function getMissingStatsDays(visitor, year, month) {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const days = new Date(year, month + 1, 0).getDate();
+            const missing = [];
+            for (let d = 1; d <= days; d++) {
+                const dt = new Date(year, month, d);
+                if (dt >= today) break;
+                if (dt.getDay() === 5 || data.customHolidays.includes(toDateStr(year, month, d))) continue;
+                const rec = data.workHours.find(w => w.visitor === visitor && w.date === toDateStr(year, month, d));
+                if (!rec || !((rec.visits || 0) > 0 || (rec.successVisits || 0) > 0)) missing.push(toDateStr(year, month, d));
+            }
+            return missing;
+        }
+
         function showReport() {
             const visitor = document.getElementById('reportVisitorSelect').value;
             const monthVal = document.getElementById('reportMonthSelect').value; // قالب "YYYY-MM"
@@ -1121,7 +1138,7 @@
             });
             if (visitor !== 'all') records = records.filter(w => w.visitor === visitor);
 
-            if (records.length === 0) {
+            if (records.length === 0 && visitor === 'all' && data.visitors.length === 0) {
                 resultDiv.innerHTML = `<span class="muted">برای «${monthLabel}» هیچ ساعت کاری ثبت نشده است.</span>`;
                 lastReportData = null;
                 return;
@@ -1139,11 +1156,15 @@
                     byVisitor[r.visitor].displays += (r.displays || 0);
                     byVisitor[r.visitor].days += 1;
                 });
-                html += '<table><tr><th>ویزیتور</th><th>روز کاری</th><th>ساعت کار</th><th>ویزیت</th><th>موفق</th><th>چیدمان</th></tr>';
+                data.visitors.forEach(n => { if (!byVisitor[n]) byVisitor[n] = { hours: 0, visits: 0, success: 0, displays: 0, days: 0 }; });
+                const missingCount = {};
+                Object.keys(byVisitor).forEach(n => { missingCount[n] = getMissingStatsDays(n, year, month).length; });
+                html += '<table><tr><th>ویزیتور</th><th>روز کاری</th><th>ساعت کار</th><th>ویزیت</th><th>موفق</th><th>چیدمان</th><th>روز بدون آمار</th></tr>';
                 const names = Object.keys(byVisitor).sort((a, b) => byVisitor[b].hours - byVisitor[a].hours);
                 names.forEach(name => {
                     const v = byVisitor[name];
-                    html += `<tr><td>${name}</td><td>${v.days}</td><td>${formatHoursMinutes(v.hours)}</td><td>${v.visits}</td><td>${v.success}</td><td>${v.displays}</td></tr>`;
+                    const mc = missingCount[name];
+                    html += `<tr><td>${name}</td><td>${v.days}</td><td>${formatHoursMinutes(v.hours)}</td><td>${v.visits}</td><td>${v.success}</td><td>${v.displays}</td><td style="${mc ? 'color:var(--primary); font-weight:700;' : ''}">${mc}</td></tr>`;
                 });
                 html += '</table>';
 
@@ -1157,34 +1178,47 @@
                         'ساعت کار': formatHoursMinutes(byVisitor[name].hours),
                         'ویزیت': byVisitor[name].visits,
                         'ویزیت موفق': byVisitor[name].success,
-                        'چیدمان': byVisitor[name].displays
+                        'چیدمان': byVisitor[name].displays,
+                        'روز کاری بدون آمار': missingCount[name]
                     }))
                 };
             } else {
                 const sorted = records.sort((a, b) => a.date.localeCompare(b.date));
+                const missing = getMissingStatsDays(visitor, year, month);
+                const faDate = ds => new Date(ds + 'T00:00:00').toLocaleDateString('fa-IR');
+                const hasStats = r => (r.visits || 0) > 0 || (r.successVisits || 0) > 0;
+                // رکوردهای ثبت‌شده + روزهای کاری بدون هیچ رکورد، به ترتیب تاریخ
+                const rowsAll = sorted.map(r => ({ date: r.date, rec: r }))
+                    .concat(missing.filter(ds => !sorted.some(r => r.date === ds)).map(ds => ({ date: ds, rec: null })))
+                    .sort((a, b) => a.date.localeCompare(b.date));
                 let totalHours = 0, totalVisits = 0, totalSuccess = 0, totalDisplays = 0;
                 html += '<table><tr><th>تاریخ</th><th>ساعت کار</th><th>ویزیت</th><th>موفق</th><th>چیدمان</th></tr>';
-                sorted.forEach(r => {
+                rowsAll.forEach(({ date, rec: r }) => {
+                    if (!r) {
+                        html += `<tr style="background:#fde8ea; color:var(--primary);"><td>${faDate(date)}</td><td colspan="4">⚠️ آمار ارسال نشده</td></tr>`;
+                        return;
+                    }
                     const hours = computeWorkedHours(r.checkIn, r.checkOut);
                     totalHours += hours;
                     totalVisits += (r.visits || 0);
                     totalSuccess += (r.successVisits || 0);
                     totalDisplays += (r.displays || 0);
-                    const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString('fa-IR');
-                    html += `<tr><td>${dateStr}</td><td>${formatHoursMinutes(hours)}</td><td>${r.visits || 0}</td><td>${r.successVisits || 0}</td><td>${r.displays || 0}</td></tr>`;
+                    const noStats = missing.includes(date) && !hasStats(r);
+                    html += `<tr style="${noStats ? 'background:#fde8ea;' : ''}"><td>${faDate(date)}</td><td>${formatHoursMinutes(hours)}</td><td>${r.visits || 0}</td><td>${r.successVisits || 0}</td><td>${r.displays || 0}</td></tr>`;
                 });
                 html += '</table>';
                 html += `<div class="muted" style="margin-top:8px; line-height:1.9;">
-                    مجموع ساعت کار: <b>${formatHoursMinutes(totalHours)}</b> در <b>${sorted.length}</b> روز کاری<br>
-                    مجموع ویزیت: <b>${totalVisits}</b> | مجموع ویزیت موفق: <b>${totalSuccess}</b> | مجموع چیدمان: <b>${totalDisplays}</b>
+                    مجموع ساعت کار: <b>${formatHoursMinutes(totalHours)}</b> در <b>${sorted.length}</b> روز ثبت‌شده<br>
+                    مجموع ویزیت: <b>${totalVisits}</b> | مجموع ویزیت موفق: <b>${totalSuccess}</b> | مجموع چیدمان: <b>${totalDisplays}</b><br>
+                    <b style="color:${missing.length ? 'var(--primary)' : 'var(--success)'};">${missing.length ? `⚠️ ${visitor} در ${missing.length} روز کاری آمار نفرستاده است` : '✅ در تمام روزهای کاری آمار ثبت شده است'}</b>
                 </div>`;
 
                 lastReportData = {
                     type: 'single',
                     monthLabel,
                     visitor,
-                    rows: sorted.map(r => ({
-                        'تاریخ': new Date(r.date + 'T00:00:00').toLocaleDateString('fa-IR'),
+                    rows: rowsAll.map(({ date, rec: r }) => r ? {
+                        'تاریخ': faDate(date),
                         'تاریخ میلادی': r.date,
                         'ساعت ورود': r.checkIn,
                         'ساعت خروج': r.checkOut,
@@ -1192,8 +1226,13 @@
                         'ساعت کار': formatHoursMinutes(computeWorkedHours(r.checkIn, r.checkOut)),
                         'ویزیت': r.visits || 0,
                         'ویزیت موفق': r.successVisits || 0,
-                        'چیدمان': r.displays || 0
-                    })),
+                        'چیدمان': r.displays || 0,
+                        'وضعیت': missing.includes(date) ? 'بدون آمار' : 'ثبت شده'
+                    } : {
+                        'تاریخ': faDate(date),
+                        'تاریخ میلادی': date,
+                        'وضعیت': 'بدون آمار'
+                    }),
                     totals: { totalHours, totalVisits, totalSuccess, totalDisplays }
                 };
             }
@@ -1226,6 +1265,18 @@
 
         // ---------- ساعت کاری پرسنل ----------
 
+        // ورودی ساعت ۲۴ ساعته: فقط رقم (فارسی هم قبول)، «:» خودکار بعد از دو رقم
+        function fmtTime(el) {
+            let d = el.value.replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x06F0).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, '').slice(0, 4);
+            el.value = d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+        }
+
+        // «8:5» یا «0830» → «08:30»؛ نامعتبر → null
+        function normalizeTime(v) {
+            const m = /^([01]?\d|2[0-3]):?([0-5]\d)$/.exec((v || '').trim());
+            return m ? m[1].padStart(2, '0') + ':' + m[2] : null;
+        }
+
         function computeWorkedHours(checkIn, checkOut) {
             const [h1, m1] = checkIn.split(':').map(Number);
             const [h2, m2] = checkOut.split(':').map(Number);
@@ -1255,13 +1306,13 @@
             const visitor = document.getElementById('workHoursVisitorSelect').value;
             if (!visitor) return alert('ابتدا ویزیتور را انتخاب کنید.');
             const dateVal = document.getElementById('workHoursDate').value;
-            const checkIn = document.getElementById('workHoursCheckIn').value;
-            const checkOut = document.getElementById('workHoursCheckOut').value;
+            const checkIn = normalizeTime(document.getElementById('workHoursCheckIn').value);
+            const checkOut = normalizeTime(document.getElementById('workHoursCheckOut').value);
             const visits = parseInt(document.getElementById('workHoursVisits').value, 10) || 0;
             const successVisits = parseInt(document.getElementById('workHoursSuccessVisits').value, 10) || 0;
             const displays = parseInt(document.getElementById('workHoursDisplays').value, 10) || 0;
 
-            if (!dateVal || !checkIn || !checkOut) return alert('تاریخ، ساعت ورود و ساعت خروج را وارد کنید.');
+            if (!dateVal || !checkIn || !checkOut) return alert('تاریخ را وارد کنید و ساعت ورود و خروج را به صورت ۲۴ ساعته بنویسید (مثلا 08:30 و 17:45).');
             if (successVisits > visits) return alert('تعداد ویزیت موفق نمی‌تواند بیشتر از تعداد کل ویزیت باشد.');
 
             // جایگزینی رکورد قبلی همان تاریخ برای همان ویزیتور
@@ -1419,26 +1470,26 @@
             const pathLine = L.polyline(latlngs, { color: 'var(--secondary)', weight: 4, opacity: 0.8, dashArray: '6,6' }).addTo(trackedPathLayer);
 
             L.circleMarker(latlngs[0], { radius: 8, color: 'var(--success)', fillColor: '#1C9A55', fillOpacity: 1, weight: 2 })
-                .bindPopup(`🟢 شروع: ${new Date(pings[0].created_at).toLocaleTimeString('fa-IR')}`)
+                .bindPopup(`🟢 شروع: ${new Date(pings[0].created_at).toLocaleTimeString('fa-IR', { hourCycle: 'h23' })}`)
                 .addTo(trackedPathLayer);
 
             if (latlngs.length > 1) {
                 L.circleMarker(latlngs[latlngs.length - 1], { radius: 8, color: 'var(--primary)', fillColor: '#D6002A', fillOpacity: 1, weight: 2 })
-                    .bindPopup(`🔴 آخرین موقعیت: ${new Date(pings[pings.length - 1].created_at).toLocaleTimeString('fa-IR')}`)
+                    .bindPopup(`🔴 آخرین موقعیت: ${new Date(pings[pings.length - 1].created_at).toLocaleTimeString('fa-IR', { hourCycle: 'h23' })}`)
                     .addTo(trackedPathLayer);
             }
 
             pings.forEach((p, idx) => {
                 if (idx === 0 || idx === pings.length - 1) return;
                 L.circleMarker([p.lat, p.lng], { radius: 4, color: 'var(--secondary)', fillColor: '#fff', fillOpacity: 1, weight: 2 })
-                    .bindPopup(new Date(p.created_at).toLocaleTimeString('fa-IR'))
+                    .bindPopup(new Date(p.created_at).toLocaleTimeString('fa-IR', { hourCycle: 'h23' }))
                     .addTo(trackedPathLayer);
             });
 
             map.fitBounds(pathLine.getBounds(), { padding: [40, 40] });
 
             resultDiv.innerHTML = `📍 <b>${pings.length}</b> موقعیت ثبت‌شده برای <b>${visitor}</b><br>
-                اولین ثبت: <b>${new Date(pings[0].created_at).toLocaleTimeString('fa-IR')}</b> | آخرین ثبت: <b>${new Date(pings[pings.length - 1].created_at).toLocaleTimeString('fa-IR')}</b>`;
+                اولین ثبت: <b>${new Date(pings[0].created_at).toLocaleTimeString('fa-IR', { hourCycle: 'h23' })}</b> | آخرین ثبت: <b>${new Date(pings[pings.length - 1].created_at).toLocaleTimeString('fa-IR', { hourCycle: 'h23' })}</b>`;
         }
 
         async function cleanupOldPings() {
