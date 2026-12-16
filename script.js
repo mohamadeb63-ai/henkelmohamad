@@ -1106,18 +1106,48 @@
         const toDateStr = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
         // روزهای کاری (غیر جمعه و غیر تعطیل ثبت‌شده) تا دیروز که آمار فروش (ویزیت یا ویزیت موفق) ندارند
-        function getMissingStatsDays(visitor, year, month) {
+        // روزهای کاری گذشته ماه (تا دیروز، بدون جمعه و تعطیلات ثبت‌شده)
+        function pastWorkDays(year, month) {
             const today = new Date(); today.setHours(0, 0, 0, 0);
             const days = new Date(year, month + 1, 0).getDate();
-            const missing = [];
+            const list = [];
             for (let d = 1; d <= days; d++) {
                 const dt = new Date(year, month, d);
                 if (dt >= today) break;
                 if (dt.getDay() === 5 || data.customHolidays.includes(toDateStr(year, month, d))) continue;
-                const rec = data.workHours.find(w => w.visitor === visitor && w.date === toDateStr(year, month, d));
-                if (!rec || !((rec.visits || 0) > 0 || (rec.successVisits || 0) > 0)) missing.push(toDateStr(year, month, d));
+                list.push(toDateStr(year, month, d));
             }
-            return missing;
+            return list;
+        }
+
+        // روزهای کاری (غیر جمعه و غیر تعطیل ثبت‌شده) تا دیروز که آمار فروش (ویزیت یا ویزیت موفق) ندارند
+        function getMissingStatsDays(visitor, year, month) {
+            return pastWorkDays(year, month).filter(date => {
+                const rec = data.workHours.find(w => w.visitor === visitor && w.date === date);
+                return !rec || !((rec.visits || 0) > 0 || (rec.successVisits || 0) > 0);
+            });
+        }
+
+        // غیبت هر روز = ساعت موظف منهای ساعت کار؛ روز بدون رکورد = غیبت کامل؛ اضافه‌کاری روزهای دیگر کم نمی‌کند
+        function getAbsence(visitor, year, month, dayHours) {
+            return pastWorkDays(year, month).map(date => {
+                const rec = data.workHours.find(w => w.visitor === visitor && w.date === date);
+                const worked = rec ? computeWorkedHours(rec.checkIn, rec.checkOut) : 0;
+                return { date, worked, absent: Math.max(0, dayHours - worked), noRecord: !rec };
+            }).filter(x => x.absent > 0);
+        }
+
+        // ساعت موظف روزانه را می‌پرسد؛ انصراف یا عدد نامعتبر → null
+        function askDayHours() {
+            const answer = prompt('گزارش بر اساس روزی چند ساعت کار نوشته شود؟', localStorage.getItem('dayHours') || '8');
+            if (answer === null) return null;
+            const n = Number(answer.trim()
+                .replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x06F0)
+                .replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660)
+                .replace(/[٫\/]/, '.'));
+            if (!(n > 0 && n <= 24)) { alert('عددی بین ۰ تا ۲۴ وارد کنید (مثلا 8 یا 7.5).'); return null; }
+            localStorage.setItem('dayHours', n);
+            return n;
         }
 
         function showReport() {
@@ -1143,6 +1173,9 @@
                 lastReportData = null;
                 return;
             }
+
+            const dayHours = askDayHours();
+            if (dayHours === null) { resultDiv.style.display = 'none'; resultDiv.innerHTML = ''; lastReportData = null; return; }
 
             let html = `<b>گزارش ماه ${monthLabel}</b><br><br>`;
 
@@ -1236,6 +1269,29 @@
                     totals: { totalHours, totalVisits, totalSuccess, totalDisplays }
                 };
             }
+
+            // ---------- بخش جداگانه غیبت ----------
+            const dateFa = ds => new Date(ds + 'T00:00:00').toLocaleDateString('fa-IR');
+            const names = visitor === 'all' ? lastReportData.rows.map(r => r['ویزیتور']) : [visitor];
+            const absences = names.map(name => ({ name, days: getAbsence(name, year, month, dayHours) }));
+            const sum = days => days.reduce((t, x) => t + x.absent, 0);
+
+            html += `<br><b>⏱️ غیبت بر اساس ساعت (روزی ${dayHours} ساعت کار)</b>`;
+            if (visitor === 'all') {
+                html += '<table><tr><th>ویزیتور</th><th>روز با کسری</th><th>روز بدون ثبت ساعت</th><th>جمع غیبت</th></tr>'
+                    + absences.map(a => `<tr><td>${a.name}</td><td>${a.days.length}</td><td>${a.days.filter(x => x.noRecord).length}</td><td>${formatHoursMinutes(sum(a.days))}</td></tr>`).join('')
+                    + '</table>';
+            } else {
+                const days = absences[0].days;
+                html += '<table><tr><th>تاریخ</th><th>ساعت کار</th><th>غیبت</th></tr>'
+                    + days.map(x => `<tr><td>${dateFa(x.date)}</td><td>${x.noRecord ? 'ثبت نشده' : formatHoursMinutes(x.worked)}</td><td>${formatHoursMinutes(x.absent)}</td></tr>`).join('')
+                    + `</table><div class="muted">جمع غیبت: <b>${formatHoursMinutes(sum(days))}</b></div>`;
+            }
+
+            lastReportData.absenceRows = absences.flatMap(a => visitor === 'all'
+                ? [{ 'ویزیتور': a.name, 'ساعت موظف روزانه': dayHours, 'روز با کسری': a.days.length, 'روز بدون ثبت ساعت': a.days.filter(x => x.noRecord).length, 'غیبت (ساعت اعشاری)': +sum(a.days).toFixed(2), 'غیبت': formatHoursMinutes(sum(a.days)) }]
+                : a.days.map(x => ({ 'تاریخ': dateFa(x.date), 'ساعت موظف روزانه': dayHours, 'ساعت کار (اعشاری)': +x.worked.toFixed(2), 'غیبت (ساعت اعشاری)': +x.absent.toFixed(2), 'غیبت': formatHoursMinutes(x.absent) })));
+
             resultDiv.innerHTML = html;
         }
 
@@ -1249,6 +1305,7 @@
             const wb = XLSX.utils.book_new();
             const sheetName = lastReportData.type === 'all' ? 'همه ویزیتورها' : lastReportData.visitor;
             XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lastReportData.absenceRows), 'غیبت');
 
             const fileVisitorPart = lastReportData.type === 'all' ? 'همه_ویزیتورها' : lastReportData.visitor;
             const fileName = `گزارش_${fileVisitorPart}_${lastReportData.monthLabel.replace(/\s+/g, '_')}.xlsx`;
