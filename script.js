@@ -1288,9 +1288,15 @@
                     + `</table><div class="muted">جمع غیبت: <b>${formatHoursMinutes(sum(days))}</b></div>`;
             }
 
-            lastReportData.absenceRows = absences.flatMap(a => visitor === 'all'
-                ? [{ 'ویزیتور': a.name, 'ساعت موظف روزانه': dayHours, 'روز با کسری': a.days.length, 'روز بدون ثبت ساعت': a.days.filter(x => x.noRecord).length, 'غیبت (ساعت اعشاری)': +sum(a.days).toFixed(2), 'غیبت': formatHoursMinutes(sum(a.days)) }]
-                : a.days.map(x => ({ 'تاریخ': dateFa(x.date), 'ساعت موظف روزانه': dayHours, 'ساعت کار (اعشاری)': +x.worked.toFixed(2), 'غیبت (ساعت اعشاری)': +x.absent.toFixed(2), 'غیبت': formatHoursMinutes(x.absent) })));
+            // ستون‌های کسری در همان شیت اکسل
+            const shortCols = hours => ({ 'ساعت کسری': +hours.toFixed(2), 'معادل روز': +(hours / dayHours).toFixed(2) });
+            if (visitor === 'all') {
+                lastReportData.rows.forEach((r, i) => Object.assign(r, shortCols(sum(absences[i].days))));
+            } else {
+                const byDate = Object.fromEntries(absences[0].days.map(x => [x.date, x.absent]));
+                lastReportData.rows.forEach(r => Object.assign(r, shortCols(byDate[r['تاریخ میلادی']] || 0)));
+                lastReportData.rows.push({ 'تاریخ': `جمع (هر روز ${dayHours} ساعت)`, ...shortCols(sum(absences[0].days)) });
+            }
 
             resultDiv.innerHTML = html;
         }
@@ -1305,7 +1311,6 @@
             const wb = XLSX.utils.book_new();
             const sheetName = lastReportData.type === 'all' ? 'همه ویزیتورها' : lastReportData.visitor;
             XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lastReportData.absenceRows), 'غیبت');
 
             const fileVisitorPart = lastReportData.type === 'all' ? 'همه_ویزیتورها' : lastReportData.visitor;
             const fileName = `گزارش_${fileVisitorPart}_${lastReportData.monthLabel.replace(/\s+/g, '_')}.xlsx`;
