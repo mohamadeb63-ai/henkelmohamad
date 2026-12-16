@@ -1207,7 +1207,6 @@
                     rows: names.map(name => ({
                         'ویزیتور': name,
                         'روز کاری': byVisitor[name].days,
-                        'ساعت کار (اعشاری)': +byVisitor[name].hours.toFixed(2),
                         'ساعت کار': formatHoursMinutes(byVisitor[name].hours),
                         'ویزیت': byVisitor[name].visits,
                         'ویزیت موفق': byVisitor[name].success,
@@ -1255,7 +1254,6 @@
                         'تاریخ میلادی': r.date,
                         'ساعت ورود': r.checkIn,
                         'ساعت خروج': r.checkOut,
-                        'ساعت کار (اعشاری)': +computeWorkedHours(r.checkIn, r.checkOut).toFixed(2),
                         'ساعت کار': formatHoursMinutes(computeWorkedHours(r.checkIn, r.checkOut)),
                         'ویزیت': r.visits || 0,
                         'ویزیت موفق': r.successVisits || 0,
@@ -1289,7 +1287,7 @@
             }
 
             // ستون‌های کسری در همان شیت اکسل
-            const shortCols = hours => ({ 'ساعت کسری': +hours.toFixed(2), 'معادل روز': +(hours / dayHours).toFixed(2) });
+            const shortCols = hours => ({ 'ساعت کسری': formatHoursMinutes(hours), 'معادل روز': +(hours / dayHours).toFixed(2) });
             if (visitor === 'all') {
                 lastReportData.rows.forEach((r, i) => Object.assign(r, shortCols(sum(absences[i].days))));
             } else {
